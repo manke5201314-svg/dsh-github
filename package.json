@@ -1,10 +1,10 @@
 {
   "name": "dsh-go-github",
-  "version": "0.1.4",
+  "version": "0.2.0",
   "private": false,
   "type": "module",
   "main": "lib/index.js",
-  "description": "dsh-go 手机 App 原生插件：在手机上建 GitHub 仓库、推送当前项目、fork 并克隆别人的项目，全部走 GitHub API（不依赖本机 git），带仓库面板和连接状态。",
+  "description": "dsh-go 手机 App 原生插件：在手机上建 GitHub 仓库、推送当前项目、fork 并克隆别人的项目；内置神计划知识库（规则 / 用例 / 轨迹 / 缺口）一键推拉。",
   "license": "MIT",
   "dsh": {
     "bundle": {
@@ -62,13 +62,15 @@
     }
   },
   "keywords": [
-    "dsh",
-    "dsh-plugin",
+    "android",
     "deepseek-harness",
+    "dsh",
     "dsh-go",
-    "github",
+    "dsh-plugin",
     "git",
-    "android"
+    "github",
+    "knowledge-base",
+    "shen-plan"
   ],
   "author": "manke5201314-svg",
   "homepage": "https://github.com/manke5201314-svg/dsh-github",
@@ -80,11 +82,12 @@
     "url": "https://github.com/manke5201314-svg/dsh-github/issues"
   },
   "files": [
-    "lib/",
-    "cordis.patch.yml",
-    "README.md",
-    "README.en.md",
+    "CHANGELOG.md",
     "LICENSE",
-    "CHANGELOG.md"
+    "README.en.md",
+    "README.md",
+    "cordis.patch.yml",
+    "lib/",
+    "lib/shen.js"
   ]
 }

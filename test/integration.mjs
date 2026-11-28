@@ -3,16 +3,21 @@
 // 用法：node test/integration.mjs
 
 import assert from 'node:assert/strict'
-import { rm } from 'node:fs/promises'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+
+// 隔离 DSH_HOME：本机真实 config.json 里有令牌，不隔离的话测到的都是「已连接」
+const sandboxHome = await mkdtemp(join(tmpdir(), 'dsh-github-test-'))
+process.env.DSH_HOME = sandboxHome
 
 const KIT = '/root/.dsh/skills/dsh-go-plugin/kit'
 const { createTestHost } = await import(pathToFileURL(join(KIT, 'lib/testing.js')).href)
 const plugin = await import(pathToFileURL(new URL('../lib/index.js', import.meta.url).pathname).href)
 
 const dir = new URL('..', import.meta.url).pathname
-const dataDir = join(dir, 'data')
+const dataDir = join(sandboxHome, 'dsh-go', 'plugin-data', 'dsh-go-github')
 
 let passed = 0
 async function test(name, fn) {
@@ -36,7 +41,7 @@ function firstToast(effects) {
 
 const host = createTestHost({ dir })
 plugin.apply(host.ctx)
-assert.equal(host.registrations().handlers.length, 4, '应注册 4 个处理函数')
+assert.equal(host.registrations().handlers.length, 2, '应注册 2 个处理函数（ghAdd / ghSetup）')
 
 await test('未连接时面板是接入视图', async () => {
   const { view, stats } = await host.view('github')
@@ -44,7 +49,7 @@ await test('未连接时面板是接入视图', async () => {
   assert.ok(stats.bytes < 32768)
   const json = JSON.stringify(view)
   assert.ok(json.includes('saveToken'), '应有令牌表单')
-  assert.ok(!json.includes('ghp_'), '视图里不能出现令牌字样')
+  assert.ok(!/ghp_[A-Za-z0-9]{5,}/.test(json), '视图里不能出现真实令牌')
 })
 
 await test('未连接时面板数据不含令牌', async () => {
@@ -52,31 +57,16 @@ await test('未连接时面板数据不含令牌', async () => {
   await feed.settled
   assert.equal(feed.data.login, '—')
   assert.deepEqual(feed.data.repos, [])
-  assert.ok(!JSON.stringify(feed.data).includes('token":'), '数据里不能有令牌字段')
+  // form.token 是空字符串占位，只要没带出真实令牌就行
+  assert.equal(feed.data.form.token, '', '表单里的令牌必须是空的')
+  assert.ok(!/ghp_[A-Za-z0-9]{5,}/.test(JSON.stringify(feed.data)), '数据里不能有真实令牌')
 })
 
-await test('状态条显示未连接', async () => {
-  const feed = host.subscribe('status')
-  await feed.settled
-  assert.equal(feed.data.text, 'GitHub · 未连接')
-})
-
-await test('胶囊建仓：没写名字时提示', async () => {
-  const result = await host.invoke('ghCreate', { surface: 'composer.actions' })
-  assert.deepEqual(effectsOf(result), ['toast'])
-  assert.match(firstToast(result.effects), /输入框写仓库名/)
-})
-
-await test('胶囊推代码：还没仓库时提示', async () => {
-  const result = await host.invoke('ghPush', { surface: 'composer.actions' })
-  const pending = result.pending ?? result
-  const settled = pending.settled ?? null
-  if (settled !== null) {
-    const done = await settled
-    assert.match(firstToast(done.effects), /还没有选仓库/)
-  } else {
-    assert.match(firstToast(result.effects), /还没有选仓库|先/)
-  }
+// 0.1.2 起去掉了状态条与输入框胶囊，这两项只断言「确实没了」
+await test('状态条与胶囊已下线', async () => {
+  const reg = host.registrations()
+  assert.equal((reg.strips ?? []).includes('status'), false, '不应再有 status 状态条')
+  assert.equal(host.registrations().handlers.length, 2)
 })
 
 await test('加号工具：没写 owner/repo 时提示', async () => {
@@ -122,7 +112,38 @@ await test('面板动作列表齐全', async () => {
   assert.ok(actions.has('saveToken'))
 })
 
+await test('神计划：接入视图不渲染知识库区块', async () => {
+  const { view } = await host.view('github')
+  assert.ok(!JSON.stringify(view).includes('shenPush'), '未连接时不应出现知识库动作')
+})
+
+await test('神计划：已连接面板带知识库区块与三个动作', async () => {
+  const { saveConfig } = await import('../lib/config.js')
+  await saveConfig({ token: 'x', login: 'demo' })
+  const { view } = await host.view('github')
+  const json = JSON.stringify(view)
+  assert.ok(json.includes('神计划知识库'), '面板应有神计划区块')
+  for (const action of ['shenPush', 'shenPull', 'shenEnsure']) {
+    assert.ok(json.includes(action), `面板应含动作 ${action}`)
+  }
+  assert.ok(!/ghp_[A-Za-z0-9]{5,}/.test(json), '视图里不能出现真实令牌')
+})
+
+await test('神计划：有令牌但网络不通时也给一句人话', async () => {
+  const result = await host.invoke('github', { action: 'shenPush' })
+  const done = await result.settled ?? result
+  assert.ok((done.effects ?? []).length > 0, '至少要有提示')
+})
+
+await test('神计划：概览能读到本地知识库', async () => {
+  const shen = await import('../lib/shen.js')
+  const info = await shen.overview()
+  assert.equal(typeof info.ok, 'boolean')
+  assert.equal(typeof info.cases, 'number')
+  assert.ok(info.files >= 0)
+})
+
 // 清理测试写入的配置（真实使用时这里存令牌，不能留着假数据）
-await rm(dataDir, { recursive: true, force: true })
+await rm(sandboxHome, { recursive: true, force: true })
 host.dispose()
 console.log(`\n${passed} 项通过（已清理测试配置）`)

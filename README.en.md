@@ -9,6 +9,20 @@ A native plugin for the [dsh-go](https://github.com/ccch1mneyyy/dsh-Go) phone ap
 | Plus-panel tools | **Add repo**: fork (optional) + clone any public project; **Setup**: paste a GitHub token to connect |
 | Repo panel | Account, new repo, add repo (fork + clone), current repo, my repos (tap to switch or clone), local working copies, sync, push, refresh |
 
+## Shen knowledge base (merged in 0.2.0)
+
+The former standalone `local-shen` plugin is now part of this one: the repo panel has a
+"Shen knowledge base" block that pushes `~/.dsh/.agent-presets/self-evolving` to the private
+`owner/shen-plan` repository, and pulls it back on a new device.
+
+| Action | Effect |
+|---|---|
+| Push | Sends `memory.md`, `PLAN-shen.md`, `USAGE.md`, `ledger/`, `traces/`, `gaps/`, `eval/`, `migrate/`, `sources/`; skips `sync/` (holds token source), `__pycache__`, `.bak`, logs |
+| Pull | Restores those entries from the repo |
+| Create | Creates the private repo only if missing, otherwise reuses it |
+
+Push goes through the same Git Data API path: no Python, no local `git`.
+
 ## Install
 
 Requires the dsh-go phone app (local engine) and dsh ≥ 0.2.1-rc.2. **No local `git` needed**: pull, push and clone all go through the Git Data API on `api.github.com`.

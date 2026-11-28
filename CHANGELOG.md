@@ -3,6 +3,24 @@
 本项目的所有重要变更都记录在这里，格式参考 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## [0.2.0] - 2026-11-28
+
+### 新增
+
+- 融合「神计划」插件（原 `local-shen`）：仓库面板新增知识库区块，显示仓库地址、规则/缺口/用例计数、知识库文件数。
+- 三个动作：**推送知识库**（`~/.dsh/.agent-presets/self-evolving` → GitHub，只推规则/用例/轨迹/缺口/迁移脚本，跳过 `sync/`、`__pycache__`、`.bak`、日志）、**拉取知识库**（换设备恢复）、**建仓**（已存在则复用）。
+- 迁移命令一键复制：新机接入 `--check` / `--apply`、全套体检 `grow.sh --strict`。
+- 新增 `lib/shen.js`；推送与拉取复用现有 Git Data API 通道，不需要 Python、不需要本机 git。
+
+### 变更
+
+- 神计划功能并入后，`local-shen` 可以不再单独安装（原插件仍可共存，两者互不依赖）。
+
+### 修复
+
+- `test/run.mjs` 仍引用 0.1.3 已删除的 `lib/git.js`，现在改为验证 `lib/shen.js`。
+- `test/integration.mjs` 仍断言 0.1.2 已下线的状态条与输入框胶囊；改为断言它们确实不在，并把测试宿主隔离到临时 `DSH_HOME`（此前会读到本机真实令牌配置）。
+
 ## [0.1.4] - 2026-11-15
 
 ### 修复

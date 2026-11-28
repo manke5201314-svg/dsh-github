@@ -1,17 +1,12 @@
-// 插件自测：不联网也能跑的部分（表单解析、目标解析、本地 git 身份/所有权）。
+// 插件自测：不联网也能跑的部分（表单解析、目标解析、本地路径、神计划文件筛选）。
 // 用法：node test/run.mjs
 
 import assert from 'node:assert/strict'
-import { execFile } from 'node:child_process'
-import { mkdir, rm, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { promisify } from 'node:util'
 
 import { boolOf, readForm, stringOf } from '../lib/forms.js'
 import { checkRepoName, parseTarget, localPath } from '../lib/ops.js'
-import * as git from '../lib/git.js'
-
-const run = promisify(execFile)
+import * as shen from '../lib/shen.js'
 let passed = 0
 
 function test(name, fn) {
@@ -102,39 +97,23 @@ test('localPath 拼接', () => {
   assert.equal(localPath({ baseDir: '/tmp/base' }, 'a/b'), join('/tmp/base', 'a', 'b'))
 })
 
-// ── 本地 git：身份 + 手机存储所有权（不联网） ───────────────
-const config = { token: '', login: 'tester', baseDir: '/tmp', current: '' }
-const dir = '/sdcard/DeepSeek/tmp/git-identity-test'
-
-await testAsync('git: 在手机存储目录提交成功（safe.directory + 身份）', async () => {
-  await rm(dir, { recursive: true, force: true })
-  await mkdir(dir, { recursive: true })
-  await run('git', ['init', '-q', '-b', 'main'], { cwd: dir })
-  await writeFile(join(dir, 'README.md'), '# test\n')
-  const result = await git.commitAll(config, dir, '初次提交')
-  assert.equal(result.ok, true, JSON.stringify(result))
-  assert.equal(result.committed, true)
-  const log = await run('git', ['log', '--format=%an <%ae> %s', '-1'], { cwd: dir })
-  assert.match(log.stdout, /tester/)
+// ── 神计划：同步筛选（不联网） ─────────────────────────────
+await testAsync('shen: collect 只收文本，跳过缓存与备份', async () => {
+  const files = await shen.collect()
+  assert.ok(files.size > 0, '应能收集到知识库文件')
+  for (const rel of files.keys()) {
+    assert.ok(!rel.includes('__pycache__'), `不应收缓存 ${rel}`)
+    assert.ok(!rel.includes('.bak'), `不应收备份 ${rel}`)
+    assert.ok(!rel.endsWith('.pyc'), `不应收 pyc ${rel}`)
+    assert.ok(!rel.startsWith('sync/'), `不应收 sync/（含令牌来源）${rel}`)
+  }
 })
 
-await testAsync('git: 无改动时 committed=false', async () => {
-  const result = await git.commitAll(config, dir, '第二次')
-  assert.equal(result.ok, true)
-  assert.equal(result.committed, false)
+await testAsync('shen: overview 数字与文件不矛盾', async () => {
+  const info = await shen.overview()
+  if (!info.ok) return
+  assert.ok(info.rules >= 0 && info.verified <= info.rules, 'verified 不应超过总规则数')
+  assert.ok(info.files >= 1)
 })
 
-await testAsync('git: remoteFullName 解析 owner/repo', async () => {
-  await run('git', ['remote', 'add', 'origin', 'https://github.com/octocat/Hello-World.git'], { cwd: dir })
-  const full = await git.remoteFullName(config, dir)
-  assert.equal(full, 'octocat/Hello-World')
-})
-
-await testAsync('git: dirtyCount 统计改动', async () => {
-  await writeFile(join(dir, 'new.txt'), 'x\n')
-  const count = await git.dirtyCount(config, dir)
-  assert.ok(count >= 1, String(count))
-})
-
-await rm(dir, { recursive: true, force: true })
 console.log(`\n${passed} 项通过`)
