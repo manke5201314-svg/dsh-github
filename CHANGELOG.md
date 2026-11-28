@@ -14,10 +14,12 @@
 
 ### 变更
 
-- 神计划功能并入后，`local-shen` 可以不再单独安装（原插件仍可共存，两者互不依赖）。
+- 神计划功能并入后，`local-shen` 已从本机 profile 卸载（目录保留在插件目录下，可随时 `dsh plugin --profile web add` 装回）。
+- 神计划自检用例 C34 / C35 的检查目标从 `local-shen` 改为本插件；C34 顺带要求必须有 `panels` 与 `composer.tools` 贡献，避免再挂在空壳上「永远通过」。
 
 ### 修复
 
+- `lib/shen.js` 把 shen-plan 的 owner 写死成 `ccch1mneyyy`，而令牌属于 `manke5201314-svg`，一按推送就会 404。改为只固定仓库名，owner 一律取令牌账号；面板显示的仓库地址同步跟随账号。
 - `test/run.mjs` 仍引用 0.1.3 已删除的 `lib/git.js`，现在改为验证 `lib/shen.js`。
 - `test/integration.mjs` 仍断言 0.1.2 已下线的状态条与输入框胶囊；改为断言它们确实不在，并把测试宿主隔离到临时 `DSH_HOME`（此前会读到本机真实令牌配置）。
 

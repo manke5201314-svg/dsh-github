@@ -25,7 +25,7 @@
 推送走的是同一套 Git Data API 通道，**不需要 Python、不需要本机 git**，也不读 `sync/ghapi.py` 的令牌来源——
 令牌统一来自本插件面板配置的那一份。
 
-> 单独装 `local-shen` 也仍然可用，两者互不依赖；只是功能重复，建议只留一个。
+> `local-shen` 已从本机卸载（目录还留在 `~/.dsh/dsh-go/plugins/local-shen`，要恢复就 `dsh plugin --profile web add` 它）。
 
 ## 安装
 
